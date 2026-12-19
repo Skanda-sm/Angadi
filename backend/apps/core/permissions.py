@@ -46,7 +46,7 @@ class IsShopOwner(BasePermission):
 
 
 class IsPlatformAdmin(BasePermission):
-    """Platform-level operations only (IP allow-list + MFA enforced)."""
+    """Platform-level operations only (optional IP allow-list; 2FA checked at login if enabled)."""
 
     def has_permission(self, request, view):
         if not (
@@ -66,10 +66,4 @@ class IsPlatformAdmin(BasePermission):
                     status_code=403,
                 )
 
-        if not getattr(request.user, "is_2fa_enabled", False):
-            raise AppError(
-                "MFA_REQUIRED",
-                "Platform admin accounts must have TOTP 2FA enabled.",
-                status_code=403,
-            )
         return True

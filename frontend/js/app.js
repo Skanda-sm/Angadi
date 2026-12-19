@@ -255,11 +255,7 @@ async function route() {
   }
 
   if (authed && appState.user.role === "PLATFORM_ADMIN") {
-    if (!appState.user.is_2fa_enabled && hash !== "#/admin-login") {
-      window.location.hash = "#/admin-login";
-      return;
-    }
-    if (appState.user.is_2fa_enabled && hash !== "#/platform") {
+    if (hash !== "#/platform") {
       window.location.hash = "#/platform";
       return;
     }

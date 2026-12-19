@@ -460,6 +460,13 @@ class AccountsSecurityAndMultiShopTests(APITestCase):
         self.assertEqual(cr.status_code, 201)
         self.assertIn("totp_setup", cr.data)
 
+        # Newly created admin can access the Platform Console right away without mandatory 2FA
+        owners_ok = self.client.get(
+            "/api/v1/platform/owners",
+            HTTP_AUTHORIZATION=f"Bearer {cr.data['access_token']}",
+        )
+        self.assertEqual(owners_ok.status_code, 200)
+
         # Now needs_setup is False and 2nd setup attempt is blocked (403)
         st2 = self.client.get("/api/v1/auth/admin-setup")
         self.assertFalse(st2.data["needs_setup"])

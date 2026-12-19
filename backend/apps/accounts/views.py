@@ -473,8 +473,6 @@ class TwoFADisableView(APIView):
 
     def post(self, request):
         user = request.user
-        if user.role == User.Role.PLATFORM_ADMIN:
-            raise AppError("FORBIDDEN", "2FA is mandatory for platform admins.", status_code=403)
         password = request.data.get("password") or ""
         if not user.check_password(password):
             raise AppError("INVALID_PASSWORD", "Invalid password.", status_code=400)

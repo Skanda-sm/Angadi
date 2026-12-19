@@ -137,6 +137,10 @@ export function renderLoginPage(root, appState) {
 }
 
 export async function renderAdminLoginPage(root, appState) {
+  if (appState.user && appState.user.role === "PLATFORM_ADMIN") {
+    window.location.hash = "#/platform";
+    return;
+  }
   clearNode(root);
   const wrap = el("div", { className: "auth-wrap" });
   const card = el("div", { className: "card" });
@@ -199,8 +203,8 @@ export async function renderAdminLoginPage(root, appState) {
             });
             setAccessToken(data.access_token);
             await appState.onAuthenticated(data);
-            showToast("Admin account created! Complete 2FA setup below.", "success");
-            await showAdmin2FAEnrollment(data.totp_setup);
+            showToast("Admin account created!", "success");
+            window.location.hash = "#/platform";
           } catch (err) {
             createBtn.disabled = false;
             showToast(friendlyError(err), "error");
@@ -233,8 +237,12 @@ export async function renderAdminLoginPage(root, appState) {
     type: "text",
     inputmode: "numeric",
     className: "input",
-    placeholder: "6-digit Authenticator code (if 2FA enabled)",
+    placeholder: "6-digit Authenticator code",
   });
+  const totpField = el("div", { className: "field hidden" }, [
+    el("label", { text: "Authenticator 2FA Code" }),
+    totpInput,
+  ]);
   const submitBtn = el("button", {
     type: "submit",
     className: "btn btn-primary btn-block",
@@ -261,69 +269,23 @@ export async function renderAdminLoginPage(root, appState) {
           }
           setAccessToken(data.access_token);
           await appState.onAuthenticated(data);
-          if (!data.user.is_2fa_enabled) {
-            await showAdmin2FAEnrollment(null);
-            return;
-          }
           window.location.hash = "#/platform";
         } catch (err) {
           submitBtn.disabled = false;
+          if (err.code === "TOTP_REQUIRED") {
+            totpField.classList.remove("hidden");
+            totpInput.focus();
+          }
           showToast(friendlyError(err), "error");
         }
       },
     }, [
       el("div", { className: "field" }, [el("label", { text: "Admin Phone" }), phoneInput]),
       el("div", { className: "field" }, [el("label", { text: "Password" }), adminPassWrap]),
-      el("div", { className: "field" }, [el("label", { text: "Authenticator 2FA Code" }), totpInput]),
+      totpField,
       submitBtn,
     ])
   );
-
-  async function showAdmin2FAEnrollment(existingSetup) {
-    clearNode(bodyBox);
-    titleEl.textContent = "Set Up Mandatory Admin 2FA";
-    descEl.textContent = "Add this secret key in Google Authenticator / Authy, then enter the 6-digit code to open the Admin Console.";
-    try {
-      const setup = existingSetup || (await apiRequest("/auth/2fa/setup", { method: "POST" }));
-      bodyBox.appendChild(
-        el("div", { className: "card", style: "background:var(--surface-alt); word-break:break-all;" }, [
-          el("div", { className: "muted", text: "Authenticator Secret Key (copy into app):" }),
-          el("strong", { text: setup.secret }),
-        ])
-      );
-      const codeIn = el("input", {
-        type: "text",
-        inputmode: "numeric",
-        maxLength: 6,
-        className: "input",
-        placeholder: "6-digit code from Authenticator app",
-      });
-      const verBtn = el("button", {
-        type: "button",
-        className: "btn btn-primary btn-block",
-        text: "Verify & Open Admin Console",
-        onClick: async () => {
-          verBtn.disabled = true;
-          try {
-            await apiRequest("/auth/2fa/verify", {
-              method: "POST",
-              body: { totp_code: codeIn.value.trim() },
-            });
-            appState.user.is_2fa_enabled = true;
-            showToast("Admin 2FA enabled!", "success");
-            window.location.hash = "#/platform";
-          } catch (err) {
-            verBtn.disabled = false;
-            showToast(friendlyError(err), "error");
-          }
-        },
-      });
-      bodyBox.appendChild(el("div", { className: "field" }, [el("label", { text: "Verification Code" }), codeIn]));
-      bodyBox.appendChild(verBtn);
-    } catch (err) {
-      bodyBox.appendChild(el("div", { className: "badge badge-danger", text: friendlyError(err) }));
-    }
-  }
 }
 
 export function renderRegisterPage(root) {
