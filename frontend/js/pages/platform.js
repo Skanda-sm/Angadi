@@ -56,19 +56,8 @@ export async function renderPlatformPage(root, appState) {
   root.appendChild(el("div", { className: "section-title", text: "Ledger Sync & Alerts" }));
   root.appendChild(syncWrap);
 
-  let plansCache = [];
-
   async function loadAll() {
-    await Promise.all([loadMetrics(), loadPlans(), loadOwners(), loadSyncRuns()]);
-  }
-
-  async function loadPlans() {
-    try {
-      const res = await apiRequest("/platform/plans");
-      plansCache = res.results || [];
-    } catch {
-      plansCache = [];
-    }
+    await Promise.all([loadMetrics(), loadOwners(), loadSyncRuns()]);
   }
 
   async function loadMetrics() {
@@ -266,16 +255,6 @@ export async function renderPlatformPage(root, appState) {
       const shopIn = el("input", { type: "text", className: "input", placeholder: "Initial shop name", required: true });
       const cityIn = el("input", { type: "text", className: "input", placeholder: "City (optional)" });
 
-      const planSel = el("select", { className: "select" });
-      if (plansCache.length > 0) {
-        for (const p of plansCache) {
-          planSel.appendChild(el("option", { value: p.id, text: `${p.name} (₹${p.price_monthly}/mo)` }));
-        }
-      } else {
-        planSel.appendChild(el("option", { value: "", text: "Free (Default)" }));
-      }
-      const mustChg = el("input", { type: "checkbox", checked: true });
-
       const saveBtn = el("button", { type: "submit", className: "btn btn-primary btn-block", text: "Create Owner & Shop" });
       sheet.appendChild(
         el("form", {
@@ -290,9 +269,8 @@ export async function renderPlatformPage(root, appState) {
                 password: passIn.value,
                 shop_name: shopIn.value.trim(),
                 city: cityIn.value.trim(),
-                must_change_password: mustChg.checked,
+                must_change_password: false,
               };
-              if (planSel.value) body.plan_id = planSel.value;
               const created = await apiRequest("/platform/owners", { method: "POST", body });
               showToast(`Created owner ${created.full_name}!`, "success");
               close();
@@ -309,11 +287,6 @@ export async function renderPlatformPage(root, appState) {
           el("div", { className: "field" }, [el("label", { text: "Initial Password *" }), passWrap]),
           el("div", { className: "field" }, [el("label", { text: "Initial Shop Name *" }), shopIn]),
           el("div", { className: "field" }, [el("label", { text: "City" }), cityIn]),
-          el("div", { className: "field" }, [el("label", { text: "Plan" }), planSel]),
-          el("label", { style: "display:flex; align-items:center; gap:0.5rem; min-height:44px;" }, [
-            mustChg,
-            el("span", { text: "Require owner to change password on first login" }),
-          ]),
           saveBtn,
         ])
       );
