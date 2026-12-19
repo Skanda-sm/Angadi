@@ -14,6 +14,46 @@ export function renderLoginPage(root, appState) {
     })
   );
 
+  let needsAdminSetup = false;
+  const setupNotice = el(
+    "div",
+    {
+      className: "hidden",
+      style:
+        "margin-bottom:1rem; padding:0.85rem; border-radius:12px; background:var(--surface-alt); border:1px solid var(--primary);",
+    },
+    [
+      el("div", { style: "font-weight:700; margin-bottom:0.25rem;", text: "First-Time Setup Required" }),
+      el("div", {
+        className: "muted",
+        style: "font-size:0.85rem; margin-bottom:0.65rem;",
+        text: "No Admin or Shop Owner accounts exist yet. Create your Platform Admin account first.",
+      }),
+      el("a", {
+        href: "#/admin-login",
+        className: "btn btn-primary btn-block",
+        text: "Set Up Platform Admin Account →",
+      }),
+    ]
+  );
+  const adminLink = el("a", {
+    href: "#/admin-login",
+    className: "muted",
+    style: "font-weight:700; color:var(--primary);",
+    text: "Platform Admin Login →",
+  });
+  apiRequest("/auth/admin-setup", { skipAuth: true })
+    .then((st) => {
+      if (st && st.needs_setup) {
+        needsAdminSetup = true;
+        setupNotice.classList.remove("hidden");
+        adminLink.textContent = "Create First Platform Admin →";
+      }
+    })
+    .catch(() => {});
+
+  card.appendChild(setupNotice);
+
   const phoneInput = el("input", {
     type: "tel",
     className: "input",
@@ -67,6 +107,10 @@ export function renderLoginPage(root, appState) {
           totpField.classList.remove("hidden");
           totpInput.focus();
         }
+        if (err.code === "INVALID_CREDENTIALS" && needsAdminSetup) {
+          showToast("No accounts exist yet. Click 'Set Up Platform Admin Account →' above first.", "error");
+          return;
+        }
         showToast(friendlyError(err), "error");
       }
     },
@@ -83,7 +127,7 @@ export function renderLoginPage(root, appState) {
   );
   card.appendChild(
     el("div", { className: "btn-row", style: "margin-top:0.65rem; justify-content:space-between;" }, [
-      el("a", { href: "#/admin-login", className: "muted", style: "font-weight:700; color:var(--primary);", text: "Platform Admin Login →" }),
+      adminLink,
       el("a", { href: "#/reset", className: "muted", text: "Forgot password?" }),
     ])
   );
