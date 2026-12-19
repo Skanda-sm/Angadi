@@ -82,6 +82,13 @@ class RegisterShopView(APIView):
     authentication_classes = []
 
     def post(self, request):
+        if not getattr(settings, "ALLOW_PUBLIC_REGISTRATION", False):
+            raise AppError(
+                "REGISTRATION_DISABLED",
+                "Only the Platform Admin can create new shop owner accounts.",
+                status_code=403,
+            )
+
         ip = get_client_ip(request) or "unknown"
         if not check_rate_limit("register_ip", ip, limit=20, window_seconds=60):
             raise RateLimitError("RATE_LIMITED", "Too many registration attempts. Please try later.")

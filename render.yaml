@@ -17,3 +17,6 @@ services:
         value: "1"
       - key: OTP_PROVIDER
         value: "console"
+      - key: ALLOW_PUBLIC_REGISTRATION
+        value: "False"
+      # Set BOOTSTRAP_ADMIN_PHONE & BOOTSTRAP_ADMIN_PASSWORD in Render Dashboard to seed your Platform Admin account

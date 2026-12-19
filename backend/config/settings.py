@@ -224,9 +224,14 @@ TRUSTED_PROXY_IPS = [
 ]
 PLATFORM_ADMIN_ALLOWED_IPS = [
     ip.strip()
-    for ip in os.environ.get("PLATFORM_ADMIN_ALLOWED_IPS", "127.0.0.1,::1").split(",")
+    for ip in os.environ.get("PLATFORM_ADMIN_ALLOWED_IPS", "").split(",")
     if ip.strip()
 ]
+ALLOW_PUBLIC_REGISTRATION = os.environ.get("ALLOW_PUBLIC_REGISTRATION", "False").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 
 # OTP & Messaging Providers
 OTP_PROVIDER = os.environ.get("OTP_PROVIDER", "console").lower()

@@ -54,6 +54,7 @@ class PWAAndSystemEndpointTests(TestCase):
             "/js/pages/settings.js",
             "/js/pages/account.js",
             "/js/pages/shops.js",
+            "/js/pages/platform.js",
             "/js/pages/more.js",
             "/lang/en.json",
             "/lang/kn.json",

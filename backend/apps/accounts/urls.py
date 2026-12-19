@@ -2,6 +2,11 @@ from django.urls import path
 
 from apps.accounts.platform_views import (
     PlatformMetricsView,
+    PlatformOwnerActivateView,
+    PlatformOwnerDeactivateView,
+    PlatformOwnerResetPasswordView,
+    PlatformOwnersListCreateView,
+    PlatformPlansListView,
     PlatformShopActivateView,
     PlatformShopDetailView,
     PlatformShopLedgerRebuildView,
@@ -63,6 +68,11 @@ urlpatterns = [
     path("staff/<uuid:staff_id>/deactivate", StaffDeactivateView.as_view(), name="staff-deactivate"),
     path("staff/<uuid:staff_id>/activate", StaffActivateView.as_view(), name="staff-activate"),
     path("staff/<uuid:staff_id>/reset-password", StaffResetPasswordView.as_view(), name="staff-reset-password"),
+    path("platform/plans", PlatformPlansListView.as_view(), name="platform-plans"),
+    path("platform/owners", PlatformOwnersListCreateView.as_view(), name="platform-owners"),
+    path("platform/owners/<uuid:owner_id>/deactivate", PlatformOwnerDeactivateView.as_view(), name="platform-owner-deactivate"),
+    path("platform/owners/<uuid:owner_id>/activate", PlatformOwnerActivateView.as_view(), name="platform-owner-activate"),
+    path("platform/owners/<uuid:owner_id>/reset-password", PlatformOwnerResetPasswordView.as_view(), name="platform-owner-reset-password"),
     path("platform/shops", PlatformShopsListView.as_view(), name="platform-shops"),
     path("platform/shops/<uuid:shop_id>", PlatformShopDetailView.as_view(), name="platform-shop-detail"),
     path("platform/shops/<uuid:shop_id>/suspend", PlatformShopSuspendView.as_view(), name="platform-shop-suspend"),

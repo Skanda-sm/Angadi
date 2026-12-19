@@ -17,9 +17,10 @@ Production-hardened implementation of `Credit_Ledger_System_Design_v2.xlsx` feat
 - **Mobile-First Installable PWA**:
   - Dedicated screens for `#/home`, `#/customers`, `#/customers/:id`, `#/transactions`, `#/reports`, `#/reminders`, `#/staff`, `#/settings`, `#/account`, and `#/shops`.
   - Automatic file-hash `sw.js` cache versioning (network-first app shell, never caching `/api/`), `manifest.webmanifest`, one-tap install banner, TOTP 2FA, forced temporary-password change, and optional device PIN lock.
-- **Platform Admin & Operations**:
-  - `create_platform_admin` command with mandatory TOTP 2FA + `PLATFORM_ADMIN_ALLOWED_IPS` allow-list.
-  - Provider-backed OTP & reminders (`MSG91`, `Twilio`, or `console` dev mode), trusted-proxy `X-Forwarded-For` IP extraction, HTTPS + CSP + rate-limit Nginx config, backup/restore drill scripts (`scripts/`), and PostgreSQL CI pipeline (`.github/workflows/ci.yml`).
+- **Platform Admin Console (`#/admin-login` & `#/platform`)**:
+  - Dedicated Platform Admin Portal to inspect all shop owners, owned shops, customer/staff counts, suspend/activate shops or owners, reset owner passwords, and run nightly ledger syncs.
+  - **Admin-Only Owner Creation**: Public shop registration is disabled by default (`ALLOW_PUBLIC_REGISTRATION=False`); only the Platform Admin can create new shop owners (`POST /api/v1/platform/owners`).
+  - Create an initial admin via `create_platform_admin` CLI or set `BOOTSTRAP_ADMIN_PHONE` and `BOOTSTRAP_ADMIN_PASSWORD` environment variables (with mandatory first-login TOTP 2FA enrollment).
 
 ## Quick Start (Local Development)
 ```powershell

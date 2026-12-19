@@ -99,7 +99,23 @@ class AccountsSecurityAndMultiShopTests(APITestCase):
             body["totp_code"] = totp_code
         return self.client.post("/api/v1/auth/login", body, format="json")
 
-    @override_settings(OTP_DEV_ECHO=True)
+    def test_public_registration_blocked_unless_explicitly_enabled(self):
+        # Default: only Platform Admin can create new owners
+        blocked = self.client.post(
+            "/api/v1/auth/register-shop",
+            {
+                "shop_name": "Unauthorized Shop",
+                "owner_name": "Random",
+                "phone": "9888877777",
+                "password": "StrongNewPass@2026",
+                "accept_terms": True,
+            },
+            format="json",
+        )
+        self.assertEqual(blocked.status_code, 403)
+        self.assertEqual(blocked.data["error"]["code"], "REGISTRATION_DISABLED")
+
+    @override_settings(ALLOW_PUBLIC_REGISTRATION=True, OTP_DEV_ECHO=True)
     def test_register_shop_verify_otp_and_unverified_reclaim_anti_enumeration(self):
         res = self.client.post(
             "/api/v1/auth/register-shop",
@@ -359,6 +375,70 @@ class AccountsSecurityAndMultiShopTests(APITestCase):
             HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
         )
         self.assertEqual(reb.status_code, 202)
+
+        # Platform Admin lists all owners and creates a new owner + shop
+        owners_list = self.client.get("/api/v1/platform/owners", HTTP_AUTHORIZATION=f"Bearer {adm_tok}")
+        self.assertEqual(owners_list.status_code, 200)
+        self.assertGreaterEqual(owners_list.data["count"], 2)
+
+        new_owner_res = self.client.post(
+            "/api/v1/platform/owners",
+            {
+                "owner_name": "Admin Created Owner",
+                "phone": "9811122233",
+                "password": "NewOwnerPass@2026",
+                "shop_name": "Admin Created Store",
+                "city": "Bengaluru",
+            },
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+        )
+        self.assertEqual(new_owner_res.status_code, 201)
+        new_owner_id = new_owner_res.data["id"]
+        self.assertEqual(len(new_owner_res.data["shops"]), 1)
+
+        # Shop owner cannot access platform/owners
+        owner_forbidden = self.client.get("/api/v1/platform/owners", HTTP_AUTHORIZATION=f"Bearer {tok}")
+        self.assertEqual(owner_forbidden.status_code, 403)
+
+        # Admin can disable & re-enable owner
+        deact = self.client.post(
+            f"/api/v1/platform/owners/{new_owner_id}/deactivate",
+            HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+        )
+        self.assertEqual(deact.status_code, 200)
+        self.assertFalse(deact.data["is_active"])
+
+        react = self.client.post(
+            f"/api/v1/platform/owners/{new_owner_id}/activate",
+            HTTP_AUTHORIZATION=f"Bearer {adm_tok}",
+        )
+        self.assertEqual(react.status_code, 200)
+        self.assertTrue(react.data["is_active"])
+
+        # Newly created owner can log in cleanly
+        new_login = self._login("+919811122233", "NewOwnerPass@2026")
+        self.assertEqual(new_login.status_code, 200)
+        self.assertEqual(new_login.data["shop"]["name"], "Admin Created Store")
+
+        # bootstrap_admin creates PLATFORM_ADMIN idempotently from env vars
+        from io import StringIO
+        import os
+        from unittest.mock import patch
+        from django.core.management import call_command
+
+        with patch.dict(
+            os.environ,
+            {
+                "BOOTSTRAP_ADMIN_PHONE": "9700011122",
+                "BOOTSTRAP_ADMIN_PASSWORD": "BootAdminPass@2026",
+                "BOOTSTRAP_ADMIN_NAME": "Super Admin",
+            },
+        ):
+            call_command("bootstrap_admin", stdout=StringIO())
+            call_command("bootstrap_admin", stdout=StringIO())
+        booted = User.objects.get(phone="+919700011122")
+        self.assertEqual(booted.role, User.Role.PLATFORM_ADMIN)
 
         # IP allow-list blocks unauthorized admin IP
         with override_settings(PLATFORM_ADMIN_ALLOWED_IPS=["10.99.99.99"]):

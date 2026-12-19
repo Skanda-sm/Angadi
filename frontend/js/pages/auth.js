@@ -10,7 +10,7 @@ export function renderLoginPage(root, appState) {
   card.appendChild(
     el("p", {
       className: "muted",
-      text: "Sign in to your multi-shop credit ledger (Udhaar Khata).",
+      text: "Shop Owner & Staff Sign In — multi-shop credit ledger (Udhaar Khata).",
     })
   );
 
@@ -58,7 +58,11 @@ export function renderLoginPage(root, appState) {
         });
         setAccessToken(data.access_token);
         await appState.onAuthenticated(data);
-        window.location.hash = data.user && data.user.must_change_password ? "#/account" : "#/home";
+        if (data.user && data.user.role === "PLATFORM_ADMIN") {
+          window.location.hash = "#/platform";
+        } else {
+          window.location.hash = data.user && data.user.must_change_password ? "#/account" : "#/home";
+        }
       } catch (err) {
         submitBtn.disabled = false;
         if (err.code === "TOTP_REQUIRED") {
@@ -77,130 +81,177 @@ export function renderLoginPage(root, appState) {
 
   card.appendChild(form);
   card.appendChild(
-    el("div", { className: "btn-row", style: "margin-top:0.85rem; justify-content:space-between;" }, [
-      el("a", { href: "#/register", className: "muted", text: "Register a new shop" }),
+    el("div", { className: "muted", style: "margin-top:0.85rem; font-size:0.84rem;", text: "New shop owner accounts are created by the Platform Admin." })
+  );
+  card.appendChild(
+    el("div", { className: "btn-row", style: "margin-top:0.65rem; justify-content:space-between;" }, [
+      el("a", { href: "#/admin-login", className: "muted", style: "font-weight:700; color:var(--primary);", text: "Platform Admin Login →" }),
       el("a", { href: "#/reset", className: "muted", text: "Forgot password?" }),
     ])
   );
 
-  // Helpful quick-fill demo credentials card if demo shops are seeded
-  const demoCard = el("div", { className: "card" }, [
-    el("div", { className: "section-title", text: "Quick Demo Access" }),
-    el("p", {
-      className: "muted",
-      text: "Try our seeded multi-shop demo owner (2 shops) or register your own shop above.",
-    }),
-    el("button", {
-      type: "button",
-      className: "btn btn-outline btn-block",
-      text: "Fill Demo Owner (9876543210)",
-      onClick: () => {
-        phoneInput.value = "9876543210";
-        passInput.value = "AngadiDemo@2026";
-      },
-    }),
-  ]);
-
   wrap.appendChild(card);
-  wrap.appendChild(demoCard);
   root.appendChild(wrap);
 }
 
-export function renderRegisterPage(root, appState) {
+export function renderAdminLoginPage(root, appState) {
   clearNode(root);
   const wrap = el("div", { className: "auth-wrap" });
   const card = el("div", { className: "card" });
 
-  card.appendChild(el("h1", { className: "page-title", text: "Register Your Shop" }));
+  card.appendChild(el("span", { className: "badge badge-neutral", text: "Platform Administration" }));
+  card.appendChild(el("h1", { className: "page-title", style: "margin-top:0.35rem;", text: "Admin Portal Sign In" }));
+  card.appendChild(
+    el("p", {
+      className: "muted",
+      text: "Sign in as Platform Admin to view all shop owners and create new owner accounts.",
+    })
+  );
 
-  const shopInput = el("input", { type: "text", className: "input", placeholder: "e.g. Sri Lakshmi Kirana", required: true });
-  const ownerInput = el("input", { type: "text", className: "input", placeholder: "Owner full name", required: true });
-  const phoneInput = el("input", { type: "tel", className: "input", autocomplete: "tel", placeholder: "9876543210", required: true });
-  const cityInput = el("input", { type: "text", className: "input", placeholder: "City (optional)" });
-  const passInput = el("input", { type: "password", className: "input", placeholder: "Min 8 characters", required: true });
-
-  const regBtn = el("button", { type: "submit", className: "btn btn-primary btn-block", text: "Register & Send OTP" });
-  const otpBox = el("div", { className: "hidden", style: "margin-top:1rem;" });
+  const phoneInput = el("input", {
+    type: "tel",
+    className: "input",
+    autocomplete: "tel",
+    placeholder: "Admin phone number",
+    required: true,
+  });
+  const passInput = el("input", {
+    type: "password",
+    className: "input",
+    autocomplete: "current-password",
+    placeholder: "Password",
+    required: true,
+  });
+  const totpInput = el("input", {
+    type: "text",
+    inputmode: "numeric",
+    className: "input",
+    placeholder: "6-digit Authenticator code (if 2FA enabled)",
+  });
+  const submitBtn = el("button", {
+    type: "submit",
+    className: "btn btn-primary btn-block",
+    text: "Sign In to Admin Console",
+  });
+  const enrollBox = el("div", { className: "hidden", style: "margin-top:1rem;" });
 
   const form = el("form", {
     onSubmit: async (e) => {
       e.preventDefault();
-      regBtn.disabled = true;
+      submitBtn.disabled = true;
       try {
-        const res = await apiRequest("/auth/register-shop", {
+        const body = { phone: phoneInput.value.trim(), password: passInput.value };
+        if (totpInput.value.trim()) body.totp_code = totpInput.value.trim();
+        const data = await apiRequest("/auth/login", {
           method: "POST",
           skipAuth: true,
-          body: {
-            shop_name: shopInput.value.trim(),
-            owner_name: ownerInput.value.trim(),
-            phone: phoneInput.value.trim(),
-            city: cityInput.value.trim(),
-            password: passInput.value,
-            accept_terms: true,
-          },
+          body,
         });
-        showToast("Shop created! Enter OTP to activate.", "success");
-        showOTPStep(phoneInput.value.trim(), res.dev_otp);
+        if (!data.user || data.user.role !== "PLATFORM_ADMIN") {
+          submitBtn.disabled = false;
+          showToast("This portal is restricted to Platform Admins.", "error");
+          return;
+        }
+        setAccessToken(data.access_token);
+        await appState.onAuthenticated(data);
+
+        if (!data.user.is_2fa_enabled) {
+          // Mandatory first-login TOTP enrollment for bootstrapped Platform Admin
+          await showAdmin2FAEnrollment(data);
+          return;
+        }
+        window.location.hash = "#/platform";
       } catch (err) {
-        regBtn.disabled = false;
+        submitBtn.disabled = false;
         showToast(friendlyError(err), "error");
       }
     },
   }, [
-    el("div", { className: "field" }, [el("label", { text: "Shop Name" }), shopInput]),
-    el("div", { className: "field" }, [el("label", { text: "Owner Name" }), ownerInput]),
-    el("div", { className: "field" }, [el("label", { text: "Mobile Number" }), phoneInput]),
-    el("div", { className: "field" }, [el("label", { text: "City" }), cityInput]),
+    el("div", { className: "field" }, [el("label", { text: "Admin Phone" }), phoneInput]),
     el("div", { className: "field" }, [el("label", { text: "Password" }), passInput]),
-    regBtn,
+    el("div", { className: "field" }, [el("label", { text: "Authenticator 2FA Code" }), totpInput]),
+    submitBtn,
   ]);
 
-  function showOTPStep(phone, devOtp) {
-    clearNode(otpBox);
-    otpBox.classList.remove("hidden");
-    const otpInput = el("input", {
-      type: "text",
-      inputmode: "numeric",
-      maxLength: 6,
-      className: "input",
-      placeholder: "6-digit OTP",
-      value: devOtp || "",
-    });
-    if (devOtp) {
-      otpBox.appendChild(
-        el("div", { className: "badge badge-warn", style: "margin-bottom:0.5rem;", text: `Dev OTP: ${devOtp}` })
+  async function showAdmin2FAEnrollment() {
+    form.classList.add("hidden");
+    enrollBox.classList.remove("hidden");
+    clearNode(enrollBox);
+    enrollBox.appendChild(el("strong", { text: "Set Up Mandatory Admin 2FA" }));
+    enrollBox.appendChild(
+      el("p", {
+        className: "muted",
+        text: "Add this secret key in Google Authenticator / Authy, then enter the 6-digit code to open the Admin Console.",
+      })
+    );
+    try {
+      const setup = await apiRequest("/auth/2fa/setup", { method: "POST" });
+      enrollBox.appendChild(
+        el("div", { className: "card", style: "background:var(--surface-alt); word-break:break-all;" }, [
+          el("div", { className: "muted", text: "Secret Key:" }),
+          el("strong", { text: setup.secret }),
+        ])
       );
+      const codeIn = el("input", {
+        type: "text",
+        inputmode: "numeric",
+        maxLength: 6,
+        className: "input",
+        placeholder: "6-digit code",
+      });
+      const verBtn = el("button", {
+        type: "button",
+        className: "btn btn-primary btn-block",
+        text: "Verify & Open Admin Console",
+        onClick: async () => {
+          verBtn.disabled = true;
+          try {
+            await apiRequest("/auth/2fa/verify", {
+              method: "POST",
+              body: { totp_code: codeIn.value.trim() },
+            });
+            appState.user.is_2fa_enabled = true;
+            showToast("Admin 2FA enabled!", "success");
+            window.location.hash = "#/platform";
+          } catch (err) {
+            verBtn.disabled = false;
+            showToast(friendlyError(err), "error");
+          }
+        },
+      });
+      enrollBox.appendChild(el("div", { className: "field" }, [el("label", { text: "Verification Code" }), codeIn]));
+      enrollBox.appendChild(verBtn);
+    } catch (err) {
+      enrollBox.appendChild(el("div", { className: "badge badge-danger", text: friendlyError(err) }));
     }
-    const verifyBtn = el("button", {
-      type: "button",
-      className: "btn btn-payment btn-block",
-      text: "Verify OTP & Open Shop",
-      onClick: async () => {
-        verifyBtn.disabled = true;
-        try {
-          const data = await apiRequest("/auth/verify-otp", {
-            method: "POST",
-            skipAuth: true,
-            body: { phone, otp: otpInput.value.trim() },
-          });
-          setAccessToken(data.access_token);
-          await appState.onAuthenticated(data);
-          window.location.hash = "#/home";
-        } catch (err) {
-          verifyBtn.disabled = false;
-          showToast(friendlyError(err), "error");
-        }
-      },
-    });
-    otpBox.appendChild(el("div", { className: "field" }, [el("label", { text: "Enter 6-Digit OTP" }), otpInput]));
-    otpBox.appendChild(verifyBtn);
   }
 
   card.appendChild(form);
-  card.appendChild(otpBox);
+  card.appendChild(enrollBox);
   card.appendChild(
     el("div", { style: "margin-top:0.85rem;" }, [
-      el("a", { href: "#/login", className: "muted", text: "← Back to sign in" }),
+      el("a", { href: "#/login", className: "muted", text: "← Shop Owner & Staff Login" }),
+    ])
+  );
+  wrap.appendChild(card);
+  root.appendChild(wrap);
+}
+
+export function renderRegisterPage(root) {
+  clearNode(root);
+  const wrap = el("div", { className: "auth-wrap" });
+  const card = el("div", { className: "card" });
+  card.appendChild(el("h1", { className: "page-title", text: "Owner Registration" }));
+  card.appendChild(
+    el("p", {
+      className: "muted",
+      text: "Self-registration is disabled. Only the Platform Admin can create new Shop Owner accounts.",
+    })
+  );
+  card.appendChild(
+    el("div", { className: "btn-row" }, [
+      el("a", { href: "#/admin-login", className: "btn btn-primary", text: "Platform Admin Login" }),
+      el("a", { href: "#/login", className: "btn btn-outline", text: "Shop Login" }),
     ])
   );
   wrap.appendChild(card);

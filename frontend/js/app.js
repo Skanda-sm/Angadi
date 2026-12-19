@@ -2,7 +2,8 @@ import { apiRequest, clearAccessToken, getAccessToken, refreshSession } from "./
 import { initPWAInstall } from "./pwa.js";
 import { clearNode, closeSheet, el, openSheet, showToast } from "./ui.js";
 import { openVoiceCommandSheet } from "./voice.js";
-import { renderLoginPage, renderRegisterPage, renderResetPasswordPage } from "./pages/auth.js";
+import { renderLoginPage, renderAdminLoginPage, renderRegisterPage, renderResetPasswordPage } from "./pages/auth.js";
+import { renderPlatformPage } from "./pages/platform.js";
 import { renderHomePage } from "./pages/home.js";
 import { renderCustomersPage } from "./pages/customers.js";
 import { renderCustomerLedgerPage, renderOlderEntriesPage } from "./pages/ledger.js";
@@ -125,19 +126,32 @@ const appState = {
   },
   updateChrome() {
     const authed = Boolean(this.user && getAccessToken());
+    const isAdmin = Boolean(authed && this.user.role === "PLATFORM_ADMIN");
     const topBar = document.getElementById("top-bar");
     const bottomNav = document.getElementById("bottom-nav");
     const desktopNav = document.getElementById("desktop-nav");
     const shopNameEl = document.getElementById("top-shop-name");
     const shopCountEl = document.getElementById("shop-count-label");
+    const switchPill = document.getElementById("shop-switch-pill");
+    const topVoiceBtn = document.getElementById("top-voice-btn");
     const backBtn = document.getElementById("back-btn");
 
     topBar.classList.toggle("hidden", !authed);
-    bottomNav.classList.toggle("hidden", !authed);
-    desktopNav.classList.toggle("hidden", !authed);
+    bottomNav.classList.toggle("hidden", !authed || isAdmin);
+    desktopNav.classList.toggle("hidden", !authed || isAdmin);
 
     if (!authed) return;
 
+    if (isAdmin) {
+      shopNameEl.textContent = "Angadi Platform Admin";
+      switchPill.classList.add("hidden");
+      topVoiceBtn.classList.add("hidden");
+      backBtn.classList.add("hidden");
+      return;
+    }
+
+    switchPill.classList.remove("hidden");
+    topVoiceBtn.classList.remove("hidden");
     shopNameEl.textContent = this.shop ? this.shop.name : "Angadi Khata";
     const count = (this.shops || []).length;
     shopCountEl.textContent = `${count} shop${count === 1 ? "" : "s"}`;
@@ -232,11 +246,25 @@ async function route() {
   if (!appState.isLocked) closeSheet();
   const root = document.getElementById("main-content");
   const hash = window.location.hash || "#/home";
-  const publicRoutes = ["#/login", "#/register", "#/reset"];
+  const publicRoutes = ["#/login", "#/admin-login", "#/register", "#/reset"];
 
   const authed = Boolean(appState.user && getAccessToken());
   if (!authed && !publicRoutes.includes(hash)) {
     window.location.hash = "#/login";
+    return;
+  }
+
+  if (authed && appState.user.role === "PLATFORM_ADMIN") {
+    if (!appState.user.is_2fa_enabled && hash !== "#/admin-login") {
+      window.location.hash = "#/admin-login";
+      return;
+    }
+    if (appState.user.is_2fa_enabled && hash !== "#/platform") {
+      window.location.hash = "#/platform";
+      return;
+    }
+  } else if (authed && hash === "#/platform") {
+    window.location.hash = "#/home";
     return;
   }
 
@@ -249,8 +277,10 @@ async function route() {
   appState.updateChrome();
 
   if (hash === "#/login") return renderLoginPage(root, appState);
+  if (hash === "#/admin-login") return renderAdminLoginPage(root, appState);
   if (hash === "#/register") return renderRegisterPage(root, appState);
   if (hash === "#/reset") return renderResetPasswordPage(root);
+  if (hash === "#/platform") return renderPlatformPage(root, appState);
   if (hash === "#/home") return renderHomePage(root, appState);
   if (hash === "#/customers") return renderCustomersPage(root, appState);
   if (hash === "#/transactions") return renderTransactionsPage(root, appState);
@@ -311,7 +341,13 @@ async function bootstrap() {
 
   window.addEventListener("hashchange", route);
   if (!window.location.hash) {
-    window.location.hash = appState.user ? "#/home" : "#/login";
+    if (!appState.user) {
+      window.location.hash = "#/login";
+    } else if (appState.user.role === "PLATFORM_ADMIN") {
+      window.location.hash = "#/platform";
+    } else {
+      window.location.hash = "#/home";
+    }
   } else {
     route();
   }
