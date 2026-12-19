@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: angadi-khata
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: DJANGO_DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: JWT_SIGNING_KEY
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "True"
+      - key: TRUSTED_PROXY_COUNT
+        value: "1"
+      - key: OTP_PROVIDER
+        value: "console"

@@ -1,9 +1,13 @@
 import contextvars
+import threading
 import uuid
+
+from django.db import connection
 
 from apps.core.tenant import clear_current_shop_id
 
 _request_id_var = contextvars.ContextVar("angadi_request_id", default="")
+_SQLITE_WRITE_LOCK = threading.Lock()
 
 
 def get_request_id():
@@ -44,6 +48,9 @@ class TenantContextMiddleware:
     def __call__(self, request):
         clear_current_shop_id()
         try:
+            if connection.vendor == "sqlite" and request.method in ("POST", "PUT", "PATCH", "DELETE"):
+                with _SQLITE_WRITE_LOCK:
+                    return self.get_response(request)
             return self.get_response(request)
         finally:
             clear_current_shop_id()

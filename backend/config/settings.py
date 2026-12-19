@@ -1,6 +1,7 @@
 import os
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlparse
 
 from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
@@ -33,11 +34,15 @@ JWT_SIGNING_KEY = os.environ.get("JWT_SIGNING_KEY", SECRET_KEY)
 DEBUG = os.environ.get("DJANGO_DEBUG", "True").lower() in ("1", "true", "yes")
 IS_TEST_RUN = len(sys.argv) > 1 and sys.argv[1] == "test"
 
+RENDER_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME", "").strip()
+
 ALLOWED_HOSTS = [
     h.strip()
     for h in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1" if DEBUG or IS_TEST_RUN else "").split(",")
     if h.strip()
 ]
+if RENDER_HOSTNAME and RENDER_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_HOSTNAME)
 
 if not DEBUG and not IS_TEST_RUN:
     if any(SECRET_KEY.startswith(p) for p in _INSECURE_PREFIXES) or len(SECRET_KEY) < 32:
@@ -93,9 +98,29 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 DATABASE_ENGINE = os.environ.get("DATABASE_ENGINE", "sqlite").lower()
 
-if DATABASE_ENGINE == "postgres":
+if DATABASE_URL.startswith(("postgres://", "postgresql://")):
+    _parsed_db = urlparse(DATABASE_URL)
+    _db_query = parse_qs(_parsed_db.query)
+    _pg_options = {}
+    if "sslmode" in _db_query and _db_query["sslmode"]:
+        _pg_options["sslmode"] = _db_query["sslmode"][0]
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": _parsed_db.path.lstrip("/"),
+            "USER": unquote(_parsed_db.username or ""),
+            "PASSWORD": unquote(_parsed_db.password or ""),
+            "HOST": _parsed_db.hostname or "localhost",
+            "PORT": str(_parsed_db.port or 5432),
+            "ATOMIC_REQUESTS": True,
+            "CONN_MAX_AGE": 60,
+            "OPTIONS": _pg_options,
+        }
+    }
+elif DATABASE_ENGINE == "postgres":
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
@@ -147,6 +172,11 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if o.strip()
 ]
+if RENDER_HOSTNAME:
+    _render_origin = f"https://{RENDER_HOSTNAME}"
+    if _render_origin not in CORS_ALLOWED_ORIGINS:
+        CORS_ALLOWED_ORIGINS.append(_render_origin)
+    CSRF_TRUSTED_ORIGINS = [_render_origin]
 CORS_ALLOW_CREDENTIALS = True
 
 REST_FRAMEWORK = {
@@ -172,7 +202,8 @@ JWT_ISSUER = "angadi-ledger"
 JWT_AUDIENCE = "angadi-api"
 JWT_ALGORITHM = "HS256"
 
-COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "False" if DEBUG or IS_TEST_RUN else "True").lower() in (
+_IS_HTTPS_RUNTIME = (not DEBUG and not IS_TEST_RUN) or bool(os.environ.get("RENDER"))
+COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "True" if _IS_HTTPS_RUNTIME else "False").lower() in (
     "1",
     "true",
     "yes",
@@ -180,8 +211,9 @@ COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "False" if DEBUG or IS_TEST_RUN 
 SESSION_COOKIE_SECURE = COOKIE_SECURE
 CSRF_COOKIE_SECURE = COOKIE_SECURE
 
-if not DEBUG and not IS_TEST_RUN:
+if _IS_HTTPS_RUNTIME:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+if not DEBUG and not IS_TEST_RUN:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -219,6 +251,26 @@ CELERY_ENABLE_UTC = True
 
 MAX_LEDGER_AMOUNT = "999999999.99"
 EXPORTS_DIR = BASE_DIR / "exports"
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s %(levelname)s [%(name)s] %(message)s",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+}
 
 # Optional Sentry initialization
 SENTRY_DSN = os.environ.get("SENTRY_DSN", "")

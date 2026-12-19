@@ -124,3 +124,28 @@ class PWAAndSystemEndpointTests(TestCase):
         )
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("ImproperlyConfigured", proc.stderr)
+
+    def test_render_hostname_and_database_url_parsed_cleanly(self):
+        env = os.environ.copy()
+        env["DJANGO_DEBUG"] = "False"
+        env["DJANGO_SECRET_KEY"] = "test-only-random-secret-key-min-50-chars-long-0123456789"
+        env["JWT_SIGNING_KEY"] = "test-only-jwt-signing-secret-min-32-chars-long-012345"
+        env["RENDER"] = "true"
+        env["RENDER_EXTERNAL_HOSTNAME"] = "angadi-khata.onrender.com"
+        env["DATABASE_URL"] = "postgres://pguser:pgpass@pg.internal:5432/angadidb?sslmode=require"
+        code = (
+            "import django; from django.conf import settings; django.setup(); "
+            "assert 'angadi-khata.onrender.com' in settings.ALLOWED_HOSTS; "
+            "db = settings.DATABASES['default']; "
+            "assert db['ENGINE'] == 'django.db.backends.postgresql'; "
+            "assert db['NAME'] == 'angadidb' and db['HOST'] == 'pg.internal'; "
+            "assert db['OPTIONS'].get('sslmode') == 'require'"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=str(Path(settings.BASE_DIR)),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
