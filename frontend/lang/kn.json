@@ -1,0 +1,20 @@
+{
+  "app_name": "ಅಂಗಡಿ ಖಾತಾ",
+  "nav_home": "ಮುಖಪುಟ",
+  "nav_customers": "ಗ್ರಾಹಕರು",
+  "nav_voice": "ಧ್ವನಿ +",
+  "nav_reports": "ವರದಿಗಳು",
+  "nav_more": "ಇನ್ನಷ್ಟು",
+  "give_credit": "ಸಾಲ ನೀಡಿ",
+  "receive_payment": "ಪಾವತಿ ಸ್ವೀಕರಿಸಿ",
+  "previous_balance": "ಹಿಂದಿನ ಬಾಕಿ",
+  "show_older": "ಹಳೆಯ ದಾಖಲೆ ನೋಡಿ",
+  "no_payment_badge": "3 ತಿಂಗಳಿಂದ ಪಾವತಿ ಇಲ್ಲ",
+  "voice_cta": "ಮಾತನಾಡಿ (ಉದಾ: 'Add 500 for Ramesh')",
+  "total_outstanding": "ಒಟ್ಟು ಬಾಕಿ",
+  "today_credit": "ಇಂದಿನ ಸಾಲ",
+  "today_collected": "ಇಂದಿನ ವಸೂಲಿ",
+  "customers_with_dues": "ಬಾಕಿ ಇರುವ ಗ್ರಾಹಕರು",
+  "long_overdue": "ದೀರ್ಘ ಬಾಕಿ (3ತಿಂ+)",
+  "install_app": "ಫೋನ್‌ಗೆ ಆ್ಯಪ್ ಇನ್‌ಸ್ಟಾಲ್ ಮಾಡಿ"
+}

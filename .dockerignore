@@ -1,0 +1,13 @@
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/*.sqlite3
+**/*.sqlite3-*
+.env
+.git/
+.github/
+.venv/
+venv/
+*.xlsx
+*.patch
+README.md

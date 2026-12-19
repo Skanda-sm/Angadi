@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Angadi" />
+  <title>Angadi Khata — Multi-Shop Credit Ledger</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/css/app.css" />
+</head>
+<body>
+  <div id="app-shell" class="app-shell">
+    <div id="offline-banner" class="offline-banner hidden" role="alert">
+      No internet connection — entries cannot be saved right now.
+    </div>
+
+    <div id="install-banner" class="install-banner hidden" role="region" aria-label="Install app">
+      <div class="install-banner-info">
+        <img src="/icons/icon-192.png" alt="Angadi icon" class="install-banner-icon" />
+        <div>
+          <strong class="install-banner-title">Install Angadi App</strong>
+          <div class="install-banner-sub">One-tap access from your phone home screen</div>
+        </div>
+      </div>
+      <div class="install-banner-actions">
+        <button id="install-banner-btn" type="button" class="btn btn-primary btn-sm">Install</button>
+        <button id="install-banner-dismiss" type="button" class="btn btn-ghost btn-sm" aria-label="Dismiss install banner">✕</button>
+      </div>
+    </div>
+
+    <header id="top-bar" class="top-bar hidden">
+      <div class="top-bar-left">
+        <button id="back-btn" type="button" class="icon-btn hidden" aria-label="Go back">←</button>
+        <div class="brand-lockup">
+          <span id="top-shop-name" class="top-shop-name">Angadi Khata</span>
+          <button id="shop-switch-pill" type="button" class="shop-switch-pill" aria-label="Switch shop">
+            <span id="shop-count-label">1 shop</span>
+            <span>⇄</span>
+          </button>
+        </div>
+      </div>
+      <div class="top-bar-right">
+        <button id="top-voice-btn" type="button" class="voice-pill-btn" aria-label="Voice entry">
+          <span>🎙️</span>
+          <span class="hide-xs">Voice</span>
+        </button>
+        <button id="top-install-btn" type="button" class="icon-btn hidden" aria-label="Install mobile app" title="Install App">📲</button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <aside id="desktop-nav" class="desktop-nav hidden" aria-label="Main navigation">
+        <div class="desktop-brand">
+          <img src="/icons/icon.svg" alt="" class="desktop-logo" />
+          <div>
+            <div class="desktop-brand-title">Angadi Khata</div>
+            <div class="desktop-brand-sub">Multi-Shop Ledger</div>
+          </div>
+        </div>
+        <nav class="desktop-nav-links" id="desktop-nav-links"></nav>
+      </aside>
+
+      <main id="main-content" class="main-content" tabindex="-1"></main>
+    </div>
+
+    <nav id="bottom-nav" class="bottom-nav hidden" aria-label="Bottom navigation"></nav>
+  </div>
+
+  <div id="sheet-backdrop" class="sheet-backdrop hidden" role="presentation"></div>
+  <div id="sheet-container" class="sheet-container hidden" role="dialog" aria-modal="true"></div>
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

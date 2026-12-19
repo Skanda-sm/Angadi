@@ -1,0 +1,75 @@
+name: Angadi Khata CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend-and-postgres-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: angadi_ledger
+          POSTGRES_USER: angadi_migrator
+          POSTGRES_PASSWORD: ci_migrator_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U angadi_migrator -d angadi_ledger"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned dependencies
+        run: |
+          pip install --no-cache-dir -r backend/requirements.txt pip-audit
+
+      - name: Dependency vulnerability audit
+        run: pip-audit -r backend/requirements.txt
+
+      - name: Secret scan (ensure no .env or real secrets committed)
+        run: |
+          if [ -f .env ]; then echo "ERROR: .env committed"; exit 1; fi
+          if grep -rnE "(AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|-----BEGIN (RSA|EC|OPENSSH) PRIVATE KEY-----)" backend/ frontend/ nginx/; then
+            echo "ERROR: Potential secret detected"; exit 1;
+          fi
+
+      - name: Initialize PostgreSQL roles & run tests against real Postgres + Mongo + Redis
+        env:
+          DATABASE_ENGINE: postgres
+          POSTGRES_DB: angadi_ledger
+          POSTGRES_USER: angadi_migrator
+          POSTGRES_PASSWORD: ci_migrator_password
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          MONGO_URI: mongodb://localhost:27017/
+          REDIS_URL: redis://localhost:6379/0
+          DJANGO_SECRET_KEY: ci-test-only-random-secret-key-min-50-chars-long-0123456789
+          JWT_SIGNING_KEY: ci-test-only-jwt-signing-secret-min-32-chars-long-012345
+          OTP_DEV_ECHO: "True"
+        run: |
+          PGPASSWORD=ci_migrator_password psql -h localhost -U angadi_migrator -d angadi_ledger -f postgres/init-roles.sql
+          python backend/manage.py migrate
+          python backend/manage.py test apps.core apps.accounts apps.ledger --verbosity=2
+          DJANGO_DEBUG=False DJANGO_ALLOWED_HOSTS=example.com COOKIE_SECURE=True python backend/manage.py check --deploy

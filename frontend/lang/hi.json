@@ -1,0 +1,20 @@
+{
+  "app_name": "अंगड़ी खाता",
+  "nav_home": "होम",
+  "nav_customers": "ग्राहक",
+  "nav_voice": "आवाज़ +",
+  "nav_reports": "रिपोर्ट",
+  "nav_more": "अधिक",
+  "give_credit": "उधार दें",
+  "receive_payment": "भुगतान लें",
+  "previous_balance": "पिछला बकाया",
+  "show_older": "पुराने लेन-देन देखें",
+  "no_payment_badge": "3 महीने से कोई भुगतान नहीं",
+  "voice_cta": "बोलकर जोड़ें (जैसे 'Add 500 for Ramesh')",
+  "total_outstanding": "कुल बकाया",
+  "today_credit": "आज का उधार",
+  "today_collected": "आज की वसूली",
+  "customers_with_dues": "बकाया वाले ग्राहक",
+  "long_overdue": "लंबे समय से बकाया",
+  "install_app": "फोन में ऐप इंस्टॉल करें"
+}

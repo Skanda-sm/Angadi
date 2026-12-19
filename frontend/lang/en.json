@@ -1,0 +1,20 @@
+{
+  "app_name": "Angadi Khata",
+  "nav_home": "Home",
+  "nav_customers": "Customers",
+  "nav_voice": "Voice +",
+  "nav_reports": "Reports",
+  "nav_more": "More",
+  "give_credit": "Give credit",
+  "receive_payment": "Receive payment",
+  "previous_balance": "Previous balance",
+  "show_older": "Show older entries",
+  "no_payment_badge": "No payment in 3 months",
+  "voice_cta": "Speak entry (e.g. 'Add 500 for Ramesh')",
+  "total_outstanding": "Total outstanding",
+  "today_credit": "Today's credit",
+  "today_collected": "Today's collected",
+  "customers_with_dues": "Customers with dues",
+  "long_overdue": "Long-overdue (3m+)",
+  "install_app": "Install App on Phone"
+}
