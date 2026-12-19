@@ -1,5 +1,5 @@
 import { apiRequest, clearAccessToken } from "../api.js";
-import { clearNode, el, formatShopDateTime, friendlyError, openSheet, showToast } from "../ui.js";
+import { clearNode, createPasswordField, el, formatShopDateTime, friendlyError, openSheet, showToast } from "../ui.js";
 
 export async function renderPlatformPage(root, appState) {
   clearNode(root);
@@ -262,7 +262,7 @@ export async function renderPlatformPage(root, appState) {
       const nameIn = el("input", { type: "text", className: "input", placeholder: "Owner full name", required: true });
       const phoneIn = el("input", { type: "tel", className: "input", placeholder: "10-digit phone (e.g. 9876543210)", required: true });
       const emailIn = el("input", { type: "email", className: "input", placeholder: "Email (optional)" });
-      const passIn = el("input", { type: "password", className: "input", placeholder: "Min 8 characters", required: true });
+      const { wrap: passWrap, input: passIn } = createPasswordField({ placeholder: "Min 8 characters", required: true });
       const shopIn = el("input", { type: "text", className: "input", placeholder: "Initial shop name", required: true });
       const cityIn = el("input", { type: "text", className: "input", placeholder: "City (optional)" });
 
@@ -306,7 +306,7 @@ export async function renderPlatformPage(root, appState) {
           el("div", { className: "field" }, [el("label", { text: "Owner Name *" }), nameIn]),
           el("div", { className: "field" }, [el("label", { text: "Phone Number *" }), phoneIn]),
           el("div", { className: "field" }, [el("label", { text: "Email" }), emailIn]),
-          el("div", { className: "field" }, [el("label", { text: "Initial Password *" }), passIn]),
+          el("div", { className: "field" }, [el("label", { text: "Initial Password *" }), passWrap]),
           el("div", { className: "field" }, [el("label", { text: "Initial Shop Name *" }), shopIn]),
           el("div", { className: "field" }, [el("label", { text: "City" }), cityIn]),
           el("div", { className: "field" }, [el("label", { text: "Plan" }), planSel]),
@@ -323,7 +323,7 @@ export async function renderPlatformPage(root, appState) {
   function openResetOwnerPassSheet(owner) {
     openSheet((sheet, close) => {
       sheet.appendChild(el("h2", { className: "page-title", text: `Reset Password — ${owner.full_name}` }));
-      const passIn = el("input", { type: "password", className: "input", placeholder: "New temporary password (min 8 chars)" });
+      const { wrap: passWrap, input: passIn } = createPasswordField({ placeholder: "New temporary password (min 8 chars)" });
       const btn = el("button", {
         type: "button",
         className: "btn btn-primary btn-block",
@@ -343,7 +343,7 @@ export async function renderPlatformPage(root, appState) {
           }
         },
       });
-      sheet.appendChild(el("div", { className: "field" }, [el("label", { text: "Temporary Password" }), passIn]));
+      sheet.appendChild(el("div", { className: "field" }, [el("label", { text: "Temporary Password" }), passWrap]));
       sheet.appendChild(btn);
     });
   }

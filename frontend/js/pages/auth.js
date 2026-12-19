@@ -1,5 +1,5 @@
 import { apiRequest, setAccessToken } from "../api.js";
-import { clearNode, el, friendlyError, showToast } from "../ui.js";
+import { clearNode, createPasswordField, el, friendlyError, showToast } from "../ui.js";
 
 export function renderLoginPage(root, appState) {
   clearNode(root);
@@ -21,9 +21,7 @@ export function renderLoginPage(root, appState) {
     placeholder: "10-digit phone (e.g. 9876543210)",
     required: true,
   });
-  const passInput = el("input", {
-    type: "password",
-    className: "input",
+  const { wrap: passWrap, input: passInput } = createPasswordField({
     autocomplete: "current-password",
     placeholder: "Password",
     required: true,
@@ -74,7 +72,7 @@ export function renderLoginPage(root, appState) {
     },
   }, [
     el("div", { className: "field" }, [el("label", { text: "Phone or Email" }), phoneInput]),
-    el("div", { className: "field" }, [el("label", { text: "Password" }), passInput]),
+    el("div", { className: "field" }, [el("label", { text: "Password" }), passWrap]),
     totpField,
     submitBtn,
   ]);
@@ -134,7 +132,10 @@ export async function renderAdminLoginPage(root, appState) {
 
     const nameIn = el("input", { type: "text", className: "input", value: "Platform Admin", required: true });
     const phoneIn = el("input", { type: "tel", className: "input", placeholder: "Your 10-digit phone (e.g. 9876543210)", required: true });
-    const passIn = el("input", { type: "password", className: "input", placeholder: "Choose strong password (min 8 chars)", required: true });
+    const { wrap: passWrap, input: passIn } = createPasswordField({
+      placeholder: "Choose strong password (min 8 chars)",
+      required: true,
+    });
     const createBtn = el("button", { type: "submit", className: "btn btn-primary btn-block", text: "Create Admin Account" });
 
     bodyBox.appendChild(
@@ -164,7 +165,7 @@ export async function renderAdminLoginPage(root, appState) {
       }, [
         el("div", { className: "field" }, [el("label", { text: "Admin Name" }), nameIn]),
         el("div", { className: "field" }, [el("label", { text: "Admin Phone Number *" }), phoneIn]),
-        el("div", { className: "field" }, [el("label", { text: "Admin Password *" }), passIn]),
+        el("div", { className: "field" }, [el("label", { text: "Admin Password *" }), passWrap]),
         createBtn,
       ])
     );
@@ -179,9 +180,7 @@ export async function renderAdminLoginPage(root, appState) {
     placeholder: "Admin phone number",
     required: true,
   });
-  const passInput = el("input", {
-    type: "password",
-    className: "input",
+  const { wrap: adminPassWrap, input: passInput } = createPasswordField({
     autocomplete: "current-password",
     placeholder: "Password",
     required: true,
@@ -230,7 +229,7 @@ export async function renderAdminLoginPage(root, appState) {
       },
     }, [
       el("div", { className: "field" }, [el("label", { text: "Admin Phone" }), phoneInput]),
-      el("div", { className: "field" }, [el("label", { text: "Password" }), passInput]),
+      el("div", { className: "field" }, [el("label", { text: "Password" }), adminPassWrap]),
       el("div", { className: "field" }, [el("label", { text: "Authenticator 2FA Code" }), totpInput]),
       submitBtn,
     ])
@@ -312,7 +311,9 @@ export function renderResetPasswordPage(root) {
 
   const phoneInput = el("input", { type: "tel", className: "input", placeholder: "9876543210" });
   const otpInput = el("input", { type: "text", inputmode: "numeric", className: "input", placeholder: "6-digit OTP" });
-  const newPassInput = el("input", { type: "password", className: "input", placeholder: "New password (min 8 chars)" });
+  const { wrap: newPassWrap, input: newPassInput } = createPasswordField({
+    placeholder: "New password (min 8 chars)",
+  });
   const devHint = el("div", { className: "hidden badge badge-warn", style: "margin-bottom:0.5rem;" });
 
   const sendOtpBtn = el("button", {
@@ -366,7 +367,7 @@ export function renderResetPasswordPage(root) {
   card.appendChild(el("div", { style: "height:0.75rem;" }));
   card.appendChild(devHint);
   card.appendChild(el("div", { className: "field" }, [el("label", { text: "OTP" }), otpInput]));
-  card.appendChild(el("div", { className: "field" }, [el("label", { text: "New Password" }), newPassInput]));
+  card.appendChild(el("div", { className: "field" }, [el("label", { text: "New Password" }), newPassWrap]));
   card.appendChild(resetBtn);
   card.appendChild(
     el("div", { style: "margin-top:0.85rem;" }, [

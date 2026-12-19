@@ -1,5 +1,5 @@
 import { apiRequest } from "../api.js";
-import { clearNode, el, friendlyError, openSheet, showToast } from "../ui.js";
+import { clearNode, createPasswordField, el, friendlyError, openSheet, showToast } from "../ui.js";
 
 export async function renderStaffPage(root) {
   clearNode(root);
@@ -75,7 +75,7 @@ function openAddStaffSheet(onAdded) {
     sheet.appendChild(el("h2", { className: "page-title", text: "Create Staff Account" }));
     const nameIn = el("input", { type: "text", className: "input", placeholder: "Full name", required: true });
     const phoneIn = el("input", { type: "tel", className: "input", placeholder: "9876543210", required: true });
-    const passIn = el("input", { type: "password", className: "input", placeholder: "Min 8 chars", required: true });
+    const { wrap: passWrap, input: passIn } = createPasswordField({ placeholder: "Min 8 chars", required: true });
     const btn = el("button", { type: "submit", className: "btn btn-primary btn-block", text: "Create Staff" });
     sheet.appendChild(
       el("form", {
@@ -98,7 +98,7 @@ function openAddStaffSheet(onAdded) {
       }, [
         el("div", { className: "field" }, [el("label", { text: "Full Name" }), nameIn]),
         el("div", { className: "field" }, [el("label", { text: "Phone" }), phoneIn]),
-        el("div", { className: "field" }, [el("label", { text: "Temporary Password" }), passIn]),
+        el("div", { className: "field" }, [el("label", { text: "Temporary Password" }), passWrap]),
         btn,
       ])
     );
@@ -114,7 +114,7 @@ function openResetStaffPassSheet(staff) {
         text: "Staff will be forced to change this temporary password upon their next login.",
       })
     );
-    const passIn = el("input", { type: "password", className: "input", placeholder: "New temporary password", required: true });
+    const { wrap: passWrap, input: passIn } = createPasswordField({ placeholder: "New temporary password", required: true });
     const btn = el("button", { type: "button", className: "btn btn-primary btn-block", text: "Set Temporary Password",
       onClick: async () => {
         btn.disabled = true;
@@ -131,7 +131,7 @@ function openResetStaffPassSheet(staff) {
         }
       },
     });
-    sheet.appendChild(el("div", { className: "field" }, [el("label", { text: "Temporary Password" }), passIn]));
+    sheet.appendChild(el("div", { className: "field" }, [el("label", { text: "Temporary Password" }), passWrap]));
     sheet.appendChild(btn);
   });
 }

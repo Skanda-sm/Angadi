@@ -1,5 +1,5 @@
 import { apiRequest, clearAccessToken } from "../api.js";
-import { clearNode, el, formatShopDateTime, friendlyError, showToast } from "../ui.js";
+import { clearNode, createPasswordField, el, formatShopDateTime, friendlyError, showToast } from "../ui.js";
 
 async function sha256Hex(text) {
   const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -29,8 +29,8 @@ export async function renderAccountPage(root, appState) {
   }
 
   // Change Password
-  const oldPass = el("input", { type: "password", className: "input", placeholder: "Current password" });
-  const newPass = el("input", { type: "password", className: "input", placeholder: "New password (min 8 chars)" });
+  const { wrap: oldPassWrap, input: oldPass } = createPasswordField({ placeholder: "Current password" });
+  const { wrap: newPassWrap, input: newPass } = createPasswordField({ placeholder: "New password (min 8 chars)" });
   const chgBtn = el("button", {
     type: "button",
     className: "btn btn-primary btn-block",
@@ -54,8 +54,8 @@ export async function renderAccountPage(root, appState) {
   root.appendChild(
     el("div", { className: "card" }, [
       el("strong", { text: "Change Password" }),
-      el("div", { className: "field", style: "margin-top:0.65rem;" }, [el("label", { text: "Current Password" }), oldPass]),
-      el("div", { className: "field" }, [el("label", { text: "New Password" }), newPass]),
+      el("div", { className: "field", style: "margin-top:0.65rem;" }, [el("label", { text: "Current Password" }), oldPassWrap]),
+      el("div", { className: "field" }, [el("label", { text: "New Password" }), newPassWrap]),
       chgBtn,
     ])
   );
@@ -65,8 +65,8 @@ export async function renderAccountPage(root, appState) {
   tfaBox.appendChild(el("strong", { text: "Authenticator 2FA (TOTP)" }));
   if (user.is_2fa_enabled) {
     tfaBox.appendChild(el("div", { className: "badge badge-success", style: "margin:0.5rem 0;", text: "2FA Enabled" }));
-    const disPass = el("input", { type: "password", className: "input", placeholder: "Enter password to disable 2FA" });
-    tfaBox.appendChild(el("div", { className: "field" }, [disPass]));
+    const { wrap: disPassWrap, input: disPass } = createPasswordField({ placeholder: "Enter password to disable 2FA" });
+    tfaBox.appendChild(el("div", { className: "field" }, [disPassWrap]));
     tfaBox.appendChild(
       el("button", {
         type: "button",

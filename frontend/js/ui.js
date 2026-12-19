@@ -35,6 +35,66 @@ export function clearNode(node) {
   }
 }
 
+function buildEyeSvg(visible) {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z");
+  svg.appendChild(path);
+
+  const circle = document.createElementNS(ns, "circle");
+  circle.setAttribute("cx", "12");
+  circle.setAttribute("cy", "12");
+  circle.setAttribute("r", "3");
+  svg.appendChild(circle);
+
+  if (visible) {
+    const slash = document.createElementNS(ns, "line");
+    slash.setAttribute("x1", "3");
+    slash.setAttribute("y1", "3");
+    slash.setAttribute("x2", "21");
+    slash.setAttribute("y2", "21");
+    svg.appendChild(slash);
+  }
+  return svg;
+}
+
+export function createPasswordField(attrs = {}) {
+  const input = el("input", {
+    type: "password",
+    className: "input",
+    ...attrs,
+  });
+  let shown = false;
+  const toggleBtn = el("button", {
+    type: "button",
+    className: "password-toggle-btn",
+    "aria-label": "Show password",
+    title: "Show password",
+  });
+  toggleBtn.appendChild(buildEyeSvg(false));
+  toggleBtn.addEventListener("click", () => {
+    shown = !shown;
+    input.type = shown ? "text" : "password";
+    toggleBtn.setAttribute("aria-label", shown ? "Hide password" : "Show password");
+    toggleBtn.setAttribute("title", shown ? "Hide password" : "Show password");
+    clearNode(toggleBtn);
+    toggleBtn.appendChild(buildEyeSvg(shown));
+  });
+  const wrap = el("div", { className: "password-wrap" }, [input, toggleBtn]);
+  return { wrap, input };
+}
+
 export function formatINR(amountStr) {
   const num = Number(amountStr || 0);
   return "₹" + new Intl.NumberFormat("en-IN", {
