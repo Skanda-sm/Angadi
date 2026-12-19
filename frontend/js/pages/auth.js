@@ -94,20 +94,84 @@ export function renderLoginPage(root, appState) {
   root.appendChild(wrap);
 }
 
-export function renderAdminLoginPage(root, appState) {
+export async function renderAdminLoginPage(root, appState) {
   clearNode(root);
   const wrap = el("div", { className: "auth-wrap" });
   const card = el("div", { className: "card" });
 
   card.appendChild(el("span", { className: "badge badge-neutral", text: "Platform Administration" }));
-  card.appendChild(el("h1", { className: "page-title", style: "margin-top:0.35rem;", text: "Admin Portal Sign In" }));
-  card.appendChild(
-    el("p", {
-      className: "muted",
-      text: "Sign in as Platform Admin to view all shop owners and create new owner accounts.",
-    })
-  );
+  const titleEl = el("h1", { className: "page-title", style: "margin-top:0.35rem;", text: "Admin Portal Sign In" });
+  const descEl = el("p", {
+    className: "muted",
+    text: "Sign in as Platform Admin to view all shop owners and create new owner accounts.",
+  });
+  const bodyBox = el("div", {}, [el("div", { className: "muted", text: "Checking admin status..." })]);
 
+  card.appendChild(titleEl);
+  card.appendChild(descEl);
+  card.appendChild(bodyBox);
+  card.appendChild(
+    el("div", { style: "margin-top:0.85rem;" }, [
+      el("a", { href: "#/login", className: "muted", text: "← Shop Owner & Staff Login" }),
+    ])
+  );
+  wrap.appendChild(card);
+  root.appendChild(wrap);
+
+  let needsSetup = false;
+  try {
+    const st = await apiRequest("/auth/admin-setup", { skipAuth: true });
+    needsSetup = Boolean(st && st.needs_setup);
+  } catch {
+    needsSetup = false;
+  }
+
+  clearNode(bodyBox);
+
+  if (needsSetup) {
+    titleEl.textContent = "Create First Platform Admin";
+    descEl.textContent = "No admin account exists yet. Set your admin phone number and password below to activate the Admin Console.";
+
+    const nameIn = el("input", { type: "text", className: "input", value: "Platform Admin", required: true });
+    const phoneIn = el("input", { type: "tel", className: "input", placeholder: "Your 10-digit phone (e.g. 9876543210)", required: true });
+    const passIn = el("input", { type: "password", className: "input", placeholder: "Choose strong password (min 8 chars)", required: true });
+    const createBtn = el("button", { type: "submit", className: "btn btn-primary btn-block", text: "Create Admin Account" });
+
+    bodyBox.appendChild(
+      el("form", {
+        onSubmit: async (e) => {
+          e.preventDefault();
+          createBtn.disabled = true;
+          try {
+            const data = await apiRequest("/auth/admin-setup/create", {
+              method: "POST",
+              skipAuth: true,
+              body: {
+                full_name: nameIn.value.trim(),
+                phone: phoneIn.value.trim(),
+                password: passIn.value,
+              },
+            });
+            setAccessToken(data.access_token);
+            await appState.onAuthenticated(data);
+            showToast("Admin account created! Complete 2FA setup below.", "success");
+            await showAdmin2FAEnrollment(data.totp_setup);
+          } catch (err) {
+            createBtn.disabled = false;
+            showToast(friendlyError(err), "error");
+          }
+        },
+      }, [
+        el("div", { className: "field" }, [el("label", { text: "Admin Name" }), nameIn]),
+        el("div", { className: "field" }, [el("label", { text: "Admin Phone Number *" }), phoneIn]),
+        el("div", { className: "field" }, [el("label", { text: "Admin Password *" }), passIn]),
+        createBtn,
+      ])
+    );
+    return;
+  }
+
+  // Standard Admin Sign In
   const phoneInput = el("input", {
     type: "tel",
     className: "input",
@@ -133,62 +197,54 @@ export function renderAdminLoginPage(root, appState) {
     className: "btn btn-primary btn-block",
     text: "Sign In to Admin Console",
   });
-  const enrollBox = el("div", { className: "hidden", style: "margin-top:1rem;" });
 
-  const form = el("form", {
-    onSubmit: async (e) => {
-      e.preventDefault();
-      submitBtn.disabled = true;
-      try {
-        const body = { phone: phoneInput.value.trim(), password: passInput.value };
-        if (totpInput.value.trim()) body.totp_code = totpInput.value.trim();
-        const data = await apiRequest("/auth/login", {
-          method: "POST",
-          skipAuth: true,
-          body,
-        });
-        if (!data.user || data.user.role !== "PLATFORM_ADMIN") {
+  bodyBox.appendChild(
+    el("form", {
+      onSubmit: async (e) => {
+        e.preventDefault();
+        submitBtn.disabled = true;
+        try {
+          const body = { phone: phoneInput.value.trim(), password: passInput.value };
+          if (totpInput.value.trim()) body.totp_code = totpInput.value.trim();
+          const data = await apiRequest("/auth/login", {
+            method: "POST",
+            skipAuth: true,
+            body,
+          });
+          if (!data.user || data.user.role !== "PLATFORM_ADMIN") {
+            submitBtn.disabled = false;
+            showToast("This portal is restricted to Platform Admins.", "error");
+            return;
+          }
+          setAccessToken(data.access_token);
+          await appState.onAuthenticated(data);
+          if (!data.user.is_2fa_enabled) {
+            await showAdmin2FAEnrollment(null);
+            return;
+          }
+          window.location.hash = "#/platform";
+        } catch (err) {
           submitBtn.disabled = false;
-          showToast("This portal is restricted to Platform Admins.", "error");
-          return;
+          showToast(friendlyError(err), "error");
         }
-        setAccessToken(data.access_token);
-        await appState.onAuthenticated(data);
+      },
+    }, [
+      el("div", { className: "field" }, [el("label", { text: "Admin Phone" }), phoneInput]),
+      el("div", { className: "field" }, [el("label", { text: "Password" }), passInput]),
+      el("div", { className: "field" }, [el("label", { text: "Authenticator 2FA Code" }), totpInput]),
+      submitBtn,
+    ])
+  );
 
-        if (!data.user.is_2fa_enabled) {
-          // Mandatory first-login TOTP enrollment for bootstrapped Platform Admin
-          await showAdmin2FAEnrollment(data);
-          return;
-        }
-        window.location.hash = "#/platform";
-      } catch (err) {
-        submitBtn.disabled = false;
-        showToast(friendlyError(err), "error");
-      }
-    },
-  }, [
-    el("div", { className: "field" }, [el("label", { text: "Admin Phone" }), phoneInput]),
-    el("div", { className: "field" }, [el("label", { text: "Password" }), passInput]),
-    el("div", { className: "field" }, [el("label", { text: "Authenticator 2FA Code" }), totpInput]),
-    submitBtn,
-  ]);
-
-  async function showAdmin2FAEnrollment() {
-    form.classList.add("hidden");
-    enrollBox.classList.remove("hidden");
-    clearNode(enrollBox);
-    enrollBox.appendChild(el("strong", { text: "Set Up Mandatory Admin 2FA" }));
-    enrollBox.appendChild(
-      el("p", {
-        className: "muted",
-        text: "Add this secret key in Google Authenticator / Authy, then enter the 6-digit code to open the Admin Console.",
-      })
-    );
+  async function showAdmin2FAEnrollment(existingSetup) {
+    clearNode(bodyBox);
+    titleEl.textContent = "Set Up Mandatory Admin 2FA";
+    descEl.textContent = "Add this secret key in Google Authenticator / Authy, then enter the 6-digit code to open the Admin Console.";
     try {
-      const setup = await apiRequest("/auth/2fa/setup", { method: "POST" });
-      enrollBox.appendChild(
+      const setup = existingSetup || (await apiRequest("/auth/2fa/setup", { method: "POST" }));
+      bodyBox.appendChild(
         el("div", { className: "card", style: "background:var(--surface-alt); word-break:break-all;" }, [
-          el("div", { className: "muted", text: "Secret Key:" }),
+          el("div", { className: "muted", text: "Authenticator Secret Key (copy into app):" }),
           el("strong", { text: setup.secret }),
         ])
       );
@@ -197,7 +253,7 @@ export function renderAdminLoginPage(root, appState) {
         inputmode: "numeric",
         maxLength: 6,
         className: "input",
-        placeholder: "6-digit code",
+        placeholder: "6-digit code from Authenticator app",
       });
       const verBtn = el("button", {
         type: "button",
@@ -219,22 +275,12 @@ export function renderAdminLoginPage(root, appState) {
           }
         },
       });
-      enrollBox.appendChild(el("div", { className: "field" }, [el("label", { text: "Verification Code" }), codeIn]));
-      enrollBox.appendChild(verBtn);
+      bodyBox.appendChild(el("div", { className: "field" }, [el("label", { text: "Verification Code" }), codeIn]));
+      bodyBox.appendChild(verBtn);
     } catch (err) {
-      enrollBox.appendChild(el("div", { className: "badge badge-danger", text: friendlyError(err) }));
+      bodyBox.appendChild(el("div", { className: "badge badge-danger", text: friendlyError(err) }));
     }
   }
-
-  card.appendChild(form);
-  card.appendChild(enrollBox);
-  card.appendChild(
-    el("div", { style: "margin-top:0.85rem;" }, [
-      el("a", { href: "#/login", className: "muted", text: "← Shop Owner & Staff Login" }),
-    ])
-  );
-  wrap.appendChild(card);
-  root.appendChild(wrap);
 }
 
 export function renderRegisterPage(root) {

@@ -15,6 +15,8 @@ from apps.accounts.platform_views import (
     PlatformShopSuspendView,
 )
 from apps.accounts.views import (
+    AdminInitialSetupView,
+    AdminSetupStatusView,
     ChangePasswordView,
     ForgotPasswordView,
     LoginView,
@@ -43,6 +45,8 @@ from apps.accounts.views import (
 )
 
 urlpatterns = [
+    path("auth/admin-setup", AdminSetupStatusView.as_view(), name="auth-admin-setup-status"),
+    path("auth/admin-setup/create", AdminInitialSetupView.as_view(), name="auth-admin-setup-create"),
     path("auth/register-shop", RegisterShopView.as_view(), name="auth-register-shop"),
     path("auth/verify-otp", VerifyOTPView.as_view(), name="auth-verify-otp"),
     path("auth/resend-otp", ResendOTPView.as_view(), name="auth-resend-otp"),

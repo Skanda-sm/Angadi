@@ -28,6 +28,7 @@ from apps.accounts.serializers import (
     UserSummarySerializer,
     VerifyOTPSerializer,
     normalize_phone,
+    validate_strong_password,
 )
 from apps.accounts.services import (
     build_auth_response_payload,
@@ -75,6 +76,76 @@ def _log_login_event(user_id, shop_id, success: bool, reason: str, request):
         )
     except Exception:
         invalidate_mongo()
+
+
+class AdminSetupStatusView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        has_admin = User.objects.filter(role=User.Role.PLATFORM_ADMIN).exists()
+        return Response({"needs_setup": not has_admin})
+
+
+class AdminInitialSetupView(APIView):
+    """One-time creation of the first PLATFORM_ADMIN when zero platform admins exist."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        with transaction.atomic():
+            if User.objects.filter(role=User.Role.PLATFORM_ADMIN).exists():
+                raise AppError(
+                    "ADMIN_ALREADY_EXISTS",
+                    "Platform Admin already exists. Please sign in.",
+                    status_code=403,
+                )
+
+            full_name = (request.data.get("full_name") or "Platform Admin").strip()
+            raw_phone = (request.data.get("phone") or "").strip()
+            password = request.data.get("password") or ""
+
+            try:
+                phone = normalize_phone(raw_phone)
+            except Exception as exc:
+                msg = exc.detail[0] if hasattr(exc, "detail") else exc
+                raise AppError("VALIDATION_ERROR", str(msg), status_code=400)
+
+            try:
+                validate_strong_password(password)
+            except Exception as exc:
+                msgs = exc.detail if hasattr(exc, "detail") else [str(exc)]
+                raise AppError("VALIDATION_ERROR", "; ".join(str(m) for m in msgs), status_code=400)
+
+            if User.objects.filter(phone=phone).exists():
+                raise AppError("PHONE_EXISTS", "This phone number is already used by another account.", status_code=409)
+
+            secret = pyotp.random_base32()
+            admin = User(
+                shop=None,
+                full_name=full_name[:120],
+                phone=phone,
+                role=User.Role.PLATFORM_ADMIN,
+                phone_verified_at=timezone.now(),
+                totp_secret=secret,
+                is_2fa_enabled=False,
+            )
+            admin.set_password(password)
+            admin.save()
+
+        access_token, expires_in, _ = issue_access_token(admin, None, "PLATFORM_ADMIN")
+        raw_refresh, _ = create_refresh_token_record(admin, None, request)
+        payload = build_auth_response_payload(admin, None, "PLATFORM_ADMIN", access_token, expires_in)
+        payload["totp_setup"] = {
+            "secret": secret,
+            "provisioning_uri": pyotp.TOTP(secret).provisioning_uri(
+                name=admin.phone, issuer_name="Angadi Platform Admin"
+            ),
+        }
+        response = Response(payload, status=status.HTTP_201_CREATED)
+        set_refresh_cookie(response, raw_refresh)
+        return response
 
 
 class RegisterShopView(APIView):

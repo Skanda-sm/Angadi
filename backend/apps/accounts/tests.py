@@ -446,6 +446,31 @@ class AccountsSecurityAndMultiShopTests(APITestCase):
             self.assertEqual(blocked_ip.status_code, 403)
             self.assertEqual(blocked_ip.data["error"]["code"], "IP_NOT_ALLOWED")
 
+    def test_one_time_admin_setup_endpoint_locks_after_first_admin(self):
+        # Initially 0 platform admins -> needs_setup is True
+        st1 = self.client.get("/api/v1/auth/admin-setup")
+        self.assertEqual(st1.status_code, 200)
+        self.assertTrue(st1.data["needs_setup"])
+
+        cr = self.client.post(
+            "/api/v1/auth/admin-setup/create",
+            {"full_name": "First Admin", "phone": "9600011122", "password": "FirstAdminPass@2026"},
+            format="json",
+        )
+        self.assertEqual(cr.status_code, 201)
+        self.assertIn("totp_setup", cr.data)
+
+        # Now needs_setup is False and 2nd setup attempt is blocked (403)
+        st2 = self.client.get("/api/v1/auth/admin-setup")
+        self.assertFalse(st2.data["needs_setup"])
+        cr2 = self.client.post(
+            "/api/v1/auth/admin-setup/create",
+            {"full_name": "Hijack Admin", "phone": "9600099999", "password": "FirstAdminPass@2026"},
+            format="json",
+        )
+        self.assertEqual(cr2.status_code, 403)
+        self.assertEqual(cr2.data["error"]["code"], "ADMIN_ALREADY_EXISTS")
+
     def test_full_tenant_isolation_sweep_and_multi_shop_switching(self):
         tok_a = self._login("+919000000001", "StrongPass@2026").data["access_token"]
         auth = {"HTTP_AUTHORIZATION": f"Bearer {tok_a}"}
